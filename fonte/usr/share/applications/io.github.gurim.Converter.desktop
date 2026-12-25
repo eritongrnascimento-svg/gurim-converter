@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Gurim Converter
+GenericName=Conversor de vídeo
+Comment=Prepare vídeos para o DaVinci Resolve no Linux
+Exec=gurim-converter-video %F
+Icon=gurim-converter
+Terminal=false
+Categories=AudioVideo;Video;AudioVideoEditing;GTK;
+Keywords=video;vídeo;converter;conversor;davinci;resolve;dnxhr;prores;av1;ffmpeg;
+MimeType=video/mp4;video/quicktime;video/x-matroska;video/webm;video/x-msvideo;video/mpeg;video/mp2t;
+StartupWMClass=gurim-converter
+StartupNotify=true

@@ -1,0 +1,19 @@
+#!/usr/bin/python3
+"""Gurim Converter: prepara vídeos para o DaVinci Resolve no Linux.
+
+O comando não se chama gurim-converter porque o Gurim OS já tem um com esse nome: o das conversões do menu do Dolphin."""
+import os
+import sys
+
+sys.dont_write_bytecode = True      # aberto como root, deixaria um __pycache__ fora do controle do pacote
+AQUI = os.path.dirname(os.path.realpath(__file__))
+sys.path[:1] = [os.path.join(AQUI, "..", "lib", "gurim-converter"), "/usr/lib/gurim"]
+from gi.repository import GLib  # noqa: E402
+
+GLib.set_prgname("gurim-converter")
+import janela  # noqa: E402
+
+if "--versao" in sys.argv:
+    print(f"{janela.NOME} {janela.VERSAO}")
+    sys.exit(0)
+sys.exit(janela.Aplicacao().run(sys.argv))
