@@ -16,7 +16,7 @@ import gurim_aparencia as AP  # noqa: E402
 import gurim_motor as M  # noqa: E402
 import motor as N  # noqa: E402
 
-NOME, VERSAO, APP_ID = "Gurim Converter", "1.0.0", "io.github.gurim.Converter"
+NOME, VERSAO, APP_ID = "Gurim Converter", "1.0.1", "io.github.gurim.Converter"
 V, H = Gtk.Orientation.VERTICAL, Gtk.Orientation.HORIZONTAL
 CONFIG = os.path.join(GLib.get_user_config_dir(), "gurim", "converter.json")
 
@@ -62,11 +62,15 @@ CSS = """
 .gc .seg button:last-child { border-radius: 0 4px 4px 0; }
 .gc .seg button:checked { background-color: alpha(@m_destaque, .12); border-color: @m_destaque; }
 .gc .seg button:checked label { color: @m_destaque; font-weight: 700; }
-.gc button.objetivo { background-color: @m_card; border-color: @m_linha; padding: 8px 9px; }
+.gc button.objetivo { background-color: @m_card; border-color: @m_linha; padding: 7px 8px; }
 .gc button.objetivo:hover { background-color: @m_card2; }
 .gc button.objetivo:checked { background-color: @m_card2; border-color: @m_linha2; box-shadow: inset 2px 0 @m_destaque; }
 .gc button.objetivo image { color: @m_fraco; }
 .gc button.objetivo:checked image { color: @m_destaque; }
+.gc button.pronto { background-color: @m_card; border-color: @m_linha; padding: 5px 4px; }
+.gc button.pronto:hover { background-color: @m_card2; }
+.gc button.pronto:checked { background-color: alpha(@m_destaque, .12); border-color: @m_destaque; }
+.gc button.pronto:checked label { color: @m_destaque; font-weight: 700; }
 .gc combobox button { background-color: @m_campo; padding: 3px 8px; }
 .gc combobox cellview { color: @m_texto; }
 .gc progressbar trough { background-image: none; background-color: alpha(@m_texto, .10); border: none; min-height: 5px; border-radius: 3px; }
@@ -355,8 +359,6 @@ SAIDA = (
     ("processamento", "Usar", [("auto", "O mais rápido"), ("placa", "Placa de vídeo"), ("cpu", "Processador"),
                                ("lento", "Processador, lento")]),
 )
-PRONTOS = [("0@0", "Original")] + [(f"{r}@{q}", f"{'4K' if r == 2160 else f'{r}p'} · {q} fps")
-                                   for r in (720, 1080, 1440, 2160) for q in (30, 60)] + [("outro", "Personalizada")]
 DICAS = {"formato": "No automático, o objetivo escolhe o codec",
          "resolucao": "Reduz ou amplia mantendo a proporção. Ampliar não cria detalhe novo",
          "cor": "DNxHR HQX e ProRes gravam 10 bits. 12 bits só em H.265 e AV1, no processador",
@@ -396,8 +398,8 @@ class Janela(Gtk.ApplicationWindow):
         cl(self, "gc")
         M.aplicar(self, CSS)
         M.ao_mudar(lambda *_: self.queue_draw())
-        self.set_default_size(1080, 800)
-        self.set_size_request(860, 560)
+        self.set_default_size(1180, 620)
+        self.set_size_request(1040, 600)
 
         barra = Gtk.HeaderBar(show_close_button=True)
         barra.set_custom_title(Gtk.Box())
@@ -452,14 +454,37 @@ class Janela(Gtk.ApplicationWindow):
         return b
 
     def _vazio(self):
-        m = cx(V, 12, marca(64), L("Solte seus vídeos aqui", "grande"),
-               L("O app confere cada um e escolhe o caminho mais rápido.", "sub"),
-               B("Escolher vídeos", "list-add-symbolic", ao=self.escolher))
-        for w in m.get_children():
-            w.set_halign(Gtk.Align.CENTER)
-        m.set_valign(Gtk.Align.CENTER)
-        self.alvo_vazio = cx(V, 0, (m,), cs=("gc-soltar",))
-        return self.alvo_vazio
+        texto = cx(V, 2, L("Solte seus vídeos aqui", "grande"),
+                   L("O app confere cada um e escolhe o caminho mais rápido.", "sub", quebra=True))
+        texto.set_valign(Gtk.Align.CENTER)
+        b = B("Escolher vídeos", "list-add-symbolic", ao=self.escolher)
+        b.set_valign(Gtk.Align.CENTER)
+        self.alvo_vazio = cx(H, 16, marca(44), (texto,), b, cs=("gc-soltar",))
+        self.alvo_vazio.set_size_request(-1, 104)
+        self.guia = {}
+        linhas = cx(V, 8, cl(L("O QUE O SEU RESOLVE ABRE NO LINUX", "rotulo"), "secao"))
+        for k, ic, cor, nome in (("abre", "object-select-symbolic", "ok", "Abre direto"),
+                                 ("converte", "media-playlist-shuffle-symbolic", "acao", "Precisa converter"),
+                                 ("audio", "audio-x-generic-symbolic", "aviso", "Só o áudio atrapalha"),
+                                 ("placa", "video-display-symbolic", "fraco", "Neste computador")):
+            self.guia[k] = L("", "sub", quebra=True)
+            linhas.pack_start(cx(H, 13, I(ic, 18, cor), (cx(V, 2, L(nome, "nome"), self.guia[k]),), cs=("gc-card",)),
+                              False, False, 0)
+        for g in self.guia.values():
+            g.set_max_width_chars(58)
+        return cx(V, 6, self.alvo_vazio, linhas)
+
+    def _guiar(self):
+        """Mostra, sem vídeo na lista, o que este Resolve abre e o que esta placa grava."""
+        le, studio = bool(self.sis and self.sis.le_av1), self.op.edicao == "studio"
+        self.guia["abre"].set_text("DNxHR, ProRes, VP9" + (", AV1" if le else "") + (", H.264 e H.265 comuns" if studio else ""))
+        self.guia["converte"].set_text(("H.264 de 10 bits e vídeos 4:2:2 ou 4:4:4" if studio else "H.264 e H.265, de câmera, celular e gravação de tela")
+                                       + ("" if le else ", e também AV1"))
+        self.guia["audio"].set_text("Som AAC: o app troca só o som, em segundos, sem mexer na imagem")
+        nomes = [N.NOMES[f] for f in ("h264", "hevc", "av1") if self.sis and self.sis.da_placa(f)]
+        self.guia["placa"].set_text("Verificando a placa de vídeo…" if not self.sis else
+                                    f"A placa acelera {' e '.join(nomes)}; o resto usa o processador" if nomes else
+                                    "Todas as conversões usam o processador")
 
     def _lista(self):
         self.l_total = L("", "rotulo")
@@ -480,9 +505,10 @@ class Janela(Gtk.ApplicationWindow):
         return cx(V, 8, topo, (rol,), self.rodape)
 
     def _painel(self):
-        p = cx(V, 7, L("MEU RESOLVE", "rotulo"))
+        p = cx(V, 6, L("MEU RESOLVE", "rotulo"))
         self.op_widgets = []
-        seg = cl(Gtk.Box(homogeneous=True), "seg")
+        seg = cl(Gtk.Box(homogeneous=True, valign=Gtk.Align.CENTER), "seg")
+        seg.set_size_request(210, -1)
         self.op_widgets.append(seg)
         grupo = None
         for k, t in (("gratuito", "Gratuito"), ("studio", "Studio")):
@@ -494,36 +520,53 @@ class Janela(Gtk.ApplicationWindow):
             b.connect("toggled", lambda b, k=k: b.get_active() and self._mudar("edicao", k))
             seg.pack_start(b, True, True, 0)
         self.l_edicao = L("", "sub", quebra=True)
-        p.pack_start(seg, False, False, 0)
-        p.pack_start(self.l_edicao, False, False, 0)
-        p.pack_start(cl(L("OBJETIVO", "rotulo"), "secao"), False, False, 0)
-        grupo, quatro = None, Gtk.Grid(row_spacing=6, column_spacing=6, column_homogeneous=True)
-        for i, (k, ic, t, s) in enumerate(OBJETIVOS):
+        p.pack_start(cx(H, 12, seg, (self.l_edicao,)), False, False, 0)
+
+        def titulo(texto, ao_lado):
+            cab = cx(H, 10, L(texto, "rotulo"), (Gtk.Box(),), ao_lado)
+            cab.set_margin_top(10)
+            p.pack_start(cab, False, False, 0)
+
+        self.l_objetivo = L("", "sub")
+        titulo("OBJETIVO", self.l_objetivo)
+        grupo, quatro = None, Gtk.Box(spacing=6, homogeneous=True)
+        for k, ic, t, s in OBJETIVOS:
             b = cl(Gtk.RadioButton(), "objetivo")
             b.set_mode(False)
             b.join_group(grupo)
             grupo = b
-            b.add(cx(H, 8, I(ic, 16), (L(t, "nome", fim=Pango.EllipsizeMode.END),)))
+            b.add(cx(H, 7, I(ic, 16), (L(t, "nome"),)))
             b.set_tooltip_text(s)
             b.set_active(self.op.objetivo == k)
             b.connect("toggled", lambda b, k=k: b.get_active() and self._mudar("objetivo", k))
             self.op_widgets.append(b)
-            quatro.attach(b, i % 2, i // 2, 1, 1)
+            quatro.pack_start(b, True, True, 0)
         p.pack_start(quatro, False, False, 0)
-        self.l_objetivo = L("", "sub", quebra=True)
-        p.pack_start(self.l_objetivo, False, False, 0)
-        p.pack_start(cl(L("SAÍDA", "rotulo"), "secao"), False, False, 0)
-        grade = Gtk.Grid(row_spacing=6, column_spacing=10, margin_top=4)
+
+        # predefinições: resolução e quadros num clique
+        self.l_pronto = L("", "sub")
+        titulo("PREDEFINIÇÃO", self.l_pronto)
+        tabela, self.prontos = Gtk.Grid(row_spacing=6, column_spacing=6, column_homogeneous=True), {}
+        fora = Gtk.RadioButton()                  # ativo quando a combinação não é uma predefinição
+        self.prontos["outro"] = fora
+        for v, tx, x, y, alto in [("0@0", "Original", 0, 0, 2)] + [
+                (f"{r}@{q}", f"{'4K' if r == 2160 else f'{r}p'} · {q}", x, y, 1)
+                for y, q in enumerate((30, 60)) for x, r in enumerate((720, 1080, 1440, 2160), 1)]:
+            b = B(tx, None, "pronto", tipo=Gtk.RadioButton,
+                  dica="Mantém a resolução e os quadros do vídeo" if v == "0@0" else tx.replace(" · ", " a ") + " quadros por segundo")
+            b.set_mode(False)
+            b.join_group(fora)
+            b.connect("toggled", self._pronto, v)
+            tabela.attach(b, x, y, 1, alto)
+            self.prontos[v] = b
+        self.op_widgets.append(tabela)
+        p.pack_start(tabela, False, False, 0)
+
+        self.b_padrao = B("Voltar ao automático", None, "link", ao=self._automatico)
+        titulo("AJUSTES", self.b_padrao)
+        grade = Gtk.Grid(row_spacing=6, column_spacing=10)
         self.combos = {}
-        self.c_pronto = Gtk.ComboBoxText(hexpand=True)
-        for v, tx in PRONTOS:
-            self.c_pronto.append(v, tx)
-        self.c_pronto.get_accessible().set_name("Predefinição")
-        self.c_pronto.set_tooltip_text("Resolução e quadros por segundo de uma vez")
-        self.c_pronto.connect("changed", self._pronto)
-        grade.attach(L("Predefinição", "sub"), 0, 0, 1, 1)
-        grade.attach(self.c_pronto, 1, 0, 1, 1)
-        for i, (k, t, ops) in enumerate(SAIDA, 1):
+        for i, (k, t, ops) in enumerate(SAIDA):
             c = Gtk.ComboBoxText(hexpand=True)
             for v, tx in ops:
                 c.append(v, tx)
@@ -532,16 +575,15 @@ class Janela(Gtk.ApplicationWindow):
             c.set_tooltip_text(DICAS.get(k))
             c.connect("changed", lambda c, k=k: self._mudar(k, int(c.get_active_id()) if k == "resolucao"
                                                             else c.get_active_id()))
-            grade.attach(L(t, "sub"), 0, i, 1, 1)
-            grade.attach(c, 1, i, 1, 1)
+            r = L(t, "sub")
+            r.set_margin_start(8 * (i % 2))
+            grade.attach(r, i % 2 * 2, i // 2, 1, 1)
+            grade.attach(c, i % 2 * 2 + 1, i // 2, 1, 1)
             self.combos[k] = c
         self.op_widgets.append(grade)
-        self.b_padrao = B("Voltar ao automático", None, "link", ao=self._automatico)
-        self.b_padrao.set_halign(Gtk.Align.END)
         p.pack_start(grade, False, False, 0)
-        p.pack_start(self.b_padrao, False, False, 0)
-        rol = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
-        rol.add(p)
+        self.rol = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)     # só rola com letra muito grande
+        self.rol.add(p)
 
         self.l_pasta, self.l_livre = L("", "nome", fim=Pango.EllipsizeMode.START), L("", "sub")
         self.l_pasta.set_max_width_chars(16)     # caminho longo não pode alargar o painel
@@ -553,10 +595,10 @@ class Janela(Gtk.ApplicationWindow):
         self.acao = Gtk.Stack()
         self.acao.add_named(self.b_conv, "converter")
         self.acao.add_named(self.b_parar, "parar")
-        lado = cx(V, 7, (rol,), L("SALVAR EM", "rotulo"),
-                  cx(H, 9, I("folder-symbolic", 16, "fraco"), (cx(V, 0, self.l_pasta, self.l_livre),), self.b_pasta,
-                     cs=("gc-card",)), self.acao, cs=("gc-painel",))
-        lado.set_size_request(318, -1)
+        self.acao.set_size_request(212, -1)
+        pasta = cx(H, 9, I("folder-symbolic", 16, "fraco"), (cx(V, 0, self.l_pasta, self.l_livre),), self.b_pasta, cs=("gc-card",))
+        lado = cx(V, 7, (self.rol,), L("SALVAR EM", "rotulo"), cx(H, 8, (pasta,), self.acao), cs=("gc-painel",))
+        lado.set_size_request(560, -1)
         lado.set_hexpand(False)      # os combos pedem largura; sem isto o painel rouba espaço da lista
         return lado
 
@@ -700,9 +742,8 @@ class Janela(Gtk.ApplicationWindow):
         self._salvar_cfg()
         self._replanejar()
 
-    def _pronto(self, c):
-        v = c.get_active_id()
-        if v and v != "outro":
+    def _pronto(self, b, v):
+        if b.get_active():
             r, q = v.split("@")
             self.combos["resolucao"].set_active_id(r)
             self.combos["quadros"].set_active_id(q)
@@ -808,7 +849,9 @@ class Janela(Gtk.ApplicationWindow):
         self.l_objetivo.set_text(next(s for k, _i, _t, s in OBJETIVOS if k == self.op.objetivo))
         self.b_padrao.set_sensitive(not roda and any(str(getattr(self.op, k)) != ops[0][0] for k, _t, ops in SAIDA))
         v = f"{self.op.resolucao}@{self.op.quadros}"
-        self.c_pronto.set_active_id(v if v in dict(PRONTOS) else "outro")
+        self.prontos[v if v in self.prontos else "outro"].set_active(True)
+        self.l_pronto.set_text("resolução · quadros por segundo" if v in self.prontos else "personalizada nos ajustes")
+        self._guiar()
         casa = os.path.expanduser("~") + "/"
         self.l_pasta.set_text(self.pasta[len(casa):] if self.pasta.startswith(casa) else self.pasta)
         self.l_pasta.set_tooltip_text(self.pasta)

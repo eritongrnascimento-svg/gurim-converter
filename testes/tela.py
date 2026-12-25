@@ -42,6 +42,9 @@ def roteiro():
     try:
         j = app.janela
         calma(1); foto("vazio")
+        a = j.rol.get_vadjustment(); ok(a.get_upper() <= a.get_page_size(), f"nada para rolar ({a.get_upper():.0f} de {a.get_page_size():.0f})")
+        l, h = j.get_size(); ok(l > h * 1.6, f"abre em paisagem ({l}x{h})"); j.resize(1040, 600); calma(.5); foto("minima")
+        ok(a.get_upper() <= a.get_page_size(), f"nem no tamanho mínimo ({a.get_upper():.0f} de {a.get_page_size():.0f})"); j.resize(l, h); calma(.5)
         ok(not j.b_conv.get_sensitive(), "sem vídeo, Converter fica apagado")
         j.adicionar([VID])
         ok(ate(lambda: j.sis and all(k.midia or k.erro for k in j.cartoes)), "leu todos os vídeos")
@@ -52,10 +55,10 @@ def roteiro():
         ok("3 vídeos" in j.b_conv.rotulo.get_text(), "botão conta 3 vídeos: " + j.b_conv.rotulo.get_text())
         j.op_widgets[0].get_children()[1].set_active(True); calma(0.2)
         ok(k["Abertura do canal.mp4"].plano.tipo == "copiar", "Studio: H.264 só troca o áudio")
-        j.c_pronto.set_active_id("2160@60"); j.combos["formato"].set_active_id("hevc"); j.combos["cor"].set_active_id("10"); calma(0.5); foto("avancado")
-        ok((j.op.resolucao, j.op.quadros, j.c_pronto.get_active_id()) == (2160, "60", "2160@60"), "predefinição 4K 60 vale")
+        j.prontos["2160@60"].clicked(); j.combos["formato"].set_active_id("hevc"); j.combos["cor"].set_active_id("10"); calma(0.5); foto("avancado")
+        ok((j.op.resolucao, j.op.quadros, j.prontos["2160@60"].get_active()) == (2160, "60", True), "predefinição 4K 60 vale")
         ok(k["Abertura do canal.mp4"].plano.texto == "Converter para H.265, 10 bits em 4K (ampliado), 60 fps", k["Abertura do canal.mp4"].plano.texto)
-        j.combos["quadros"].set_active_id("24"); calma(.1); ok(j.c_pronto.get_active_id() == "outro", "combinação livre vira Personalizada")
+        j.combos["quadros"].set_active_id("24"); calma(.1); ok(j.prontos["outro"].get_active(), "combinação livre vira personalizada")
         ok(j.b_padrao.get_sensitive() and k["Abertura do canal.mp4"].plano.tipo == "converter", "ajuste de saída vale")
         j.b_padrao.clicked(); j.op_widgets[0].get_children()[0].set_active(True); calma(0.4)
         ok(k["Abertura do canal.mp4"].plano.formato == "dnxhr_hq", "voltar ao automático")
@@ -82,7 +85,7 @@ def roteiro():
         # fechar no meio
         j.adicionar([c.caminho]); ate(lambda: j.b_conv.get_sensitive()); j.b_conv.clicked()
         ate(lambda: j.cartoes[0].trabalho and j.cartoes[0].trabalho.fracao > .05); pasta = j.pasta
-        ok(j.cartoes[0].get_allocated_width() > 650, "lista mais larga que o painel"); j._perguntar = lambda *a: True; j.close()
+        ok(j.cartoes[0].get_allocated_width() > 520, "lista com espaço"); j._perguntar = lambda *a: True; j.close()
         ok(ate(lambda: app.janela is None, 12), "fechar no meio para e fecha")
         ok(not [x for x in os.listdir(pasta) if "parcial" in x], "fechar não deixa provisório")
     except Exception:

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.0.1 (25/12/2026)
+
+- Janela em paisagem, com todas as opções à vista e sem rolagem.
+- Predefinições de resolução e quadros em botões.
+- Sem vídeos na lista, a janela mostra o que o seu Resolve abre e o que a sua placa acelera.
+
 ## 1.0.0 (25/12/2026)
 
 - Primeira versão: analisa cada vídeo e escolhe entre trocar só o som, trocar a embalagem ou converter.

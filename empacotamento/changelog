@@ -1,3 +1,11 @@
+gurim-converter (1.0.1) unstable; urgency=medium
+
+  * Janela em paisagem, com todas as opções à vista e sem rolagem.
+  * Predefinições de resolução e quadros em botões.
+  * Sem vídeos na lista, a janela mostra o que o seu Resolve abre.
+
+ -- Gurim OS <contato@gurimos.cloud>  Fri, 25 Dec 2026 20:10:00 -0300
+
 gurim-converter (1.0.0) unstable; urgency=medium
 
   * Primeira versão: prepara vídeos para o DaVinci Resolve no Linux.
